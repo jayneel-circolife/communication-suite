@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Circolife: Lifecycle Communication</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fdf7fc',
+                            100: '#f8eef7',
+                            200: '#f1ddef',
+                            300: '#e5c1e1',
+                            400: '#d197cb',
+                            500: '#A14996', // Primary Brand Purple
+                            600: '#8a3d80',
+                            700: '#73336a',
+                        },
+                        secondary: {
+                            blue: '#BDE0ED',
+                            green: '#D0F0C0',
+                        },
+                        pageBg: '#fcfcfd'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #fcfcfd; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .msg-scroll::-webkit-scrollbar { width: 4px; }
+        .msg-scroll::-webkit-scrollbar-track { background: transparent; }
+        .msg-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
+        
+        .wa-bg {
+            background-color: #efeae2;
+            background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23d1d5db' fill-opacity='0.2' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='1'/%3E%3Ccircle cx='13' cy='13' r='1'/%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .live-dot {
+            width: 6px;
+            height: 6px;
+            background-color: #22c55e;
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulse-soft 2s infinite;
+        }
+        .testing-dot {
+            width: 6px;
+            height: 6px;
+            background-color: #f59e0b;
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulse-soft 2s infinite;
+        }
+        .not-live-dot {
+            width: 6px;
+            height: 6px;
+            background-color: #94a3b8;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .trigger-card {
+            position: relative;
+        }
+        .preview-popup {
+            display: none;
+            position: absolute;
+            bottom: 105%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.1));
+            pointer-events: none;
+        }
+        .trigger-card:hover .preview-popup {
+            display: block;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <div id="app" class="flex-grow flex flex-col">
+        <!-- Content injected by JS -->
+    </div>
+
+    <script>
+        const workflowData = [
+            {
+                id: "lead",
+                title: "Lead",
+                tagColor: "text-purple-800 bg-brand-100",
+                description: "Initial engagement and nurturing to convert prospects into active subscribers.",
+                triggers: [
+                    {
+                        name: "Lead Created",
+                        event: "ON LEAD CAPTURED",
+                        systems: ["CRM"],
+                        snippet: "Hi [Name], thanks for your interest in hassle-free cooling! ❄️ Explore our flexible AC subscriptions...",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771997261/lead_bot_neqftm.jpg' 
+                        }
+                    },
+                    {
+                        name: "Follow up",
+                        event: "ON FOLLOW UP",
+                        status:"testing",
+                        systems: ["CRM"],
+                        snippet: "Hi, just following up on your inquiry. Ready to experience uninterrupted cooling? Let me know if you have any questions about our all-inclusive subscription!",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1772016282/follow_up_yrgarq.png' 
+                        }
+                    },
+                    {
+                        name: "Referral Call",
+                        event: "ON REFERRAL LOGGED",
+                        status: "testing",
+                        systems: ["CRM"],
+                        snippet: "Someone thinks you'd love Circolife! 🎁 We're reaching out to share a special referral benefit...",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771998135/referral_message_ww4puv.jpg' 
+                        }
+                    }
+                ]
+            },
+            {
+                id: "onboarding",
+                title: "Onboarding",
+                tagColor: "text-blue-800 bg-[#BDE0ED]",
+                description: "Guiding the customer through agreement signing and payment setup.",
+                triggers: [
+                    {
+                        name: "Service Agreement Sent",
+                        event: "ON AGREEMENT SENT",
+                        systems: ["CRM", "Zoho Sign"],
+                        snippet: "Your service agreement is ready for signature. Check your WhatsApp to complete the process.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771998524/service_wa_ztpgqj.png' 
+                        },
+                        email: null,
+                        sms: null
+                    }
+                ]
+            },
+            {
+                id: "installation",
+                title: "Installation",
+                tagColor: "text-green-900 bg-[#D0F0C0]",
+                description: "Coordinating logistics, delivery, and professional installation at the customer's premises.",
+                triggers: [
+                    {
+                        name: "Technician Assigned",
+                        event: "ON DISPATCH LOGGED",
+                        systems: ["FSM"],
+                        snippet: "Update: Our expert technician TANVEER SHAIKH has been assigned to install your service.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938723/tech_assigned_xvxqap.png' 
+                        },
+                        email: null,
+                        sms: null
+                    },
+                    {
+                        name: "Installation Scheduled",
+                        event: "ON APPOINTMENT CONFIRMED",
+                        systems: ["FSM"],
+                        snippet: "Your AC installation has been scheduled. Our team will visit at the confirmed slot.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938722/install_wa_zi7kzi.png' 
+                        },
+                        email: null,
+                        sms: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938720/install_sms_pbhxjc.png' 
+                        }
+                    }
+                ]
+            },
+            {
+                id: "billing",
+                title: "Billing & Accounts",
+                tagColor: "text-purple-800 bg-brand-100",
+                description: "Proactive billing reminders and payment cycle management for seamless subscriptions.",
+                triggers: [
+                    {
+                        name: "Subscription Generated",
+                        event: "ON INVOICE GENERATED",
+                        systems: ["BOOKS"],
+                        snippet: "Your invoice for this month has been generated. View or download it here.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771935157/invoice_whatsapp_wnbem0.png' 
+                        },
+                        email: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771935157/invoice_email_yk3wh8.png' 
+                        },
+                        sms: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771935260/invoice_sms_nwxzpa.png',
+                            status: "not-live"
+                        }
+                    },
+                    {
+                        name: "Payment reminder",
+                        event: "ON RENEWAL - 1 DAY",
+                        status: "not-started",
+                        systems: ["BOOKS"],
+                        snippet: "Friendly reminder: Your subscription payment will be processed tomorrow.",
+                        wa: { title: "🔔 Payment Reminder", body: "Friendly reminder: Your AC subscription payment of <strong>₹1,499</strong> will be processed tomorrow.", btn: "Pay Now", theme: "default" },
+                        email: { subject: "Reminder: Payment processing tomorrow", body: "<p class='font-bold mb-2'>Important Reminder</p><p>Your subscription payment is scheduled for tomorrow.</p>", btn: "Update Payment Method", theme: "default" },
+                        sms: "Circolife: Reminder that ₹1,499 will be debited tomorrow for your AC subscription."
+                    },
+                    {
+                        name: "Validity Updated",
+                        event: "ON PAYMENT RECEIVED",
+                        systems: ["BOOKS", "IoT Hub"],
+                        isSpecial: true,
+                        subflows: [
+                            {
+                                label: "Subflow 1: All AC Online",
+                                wa: { type: 'image', url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938202/online1_uuluq0.png' },
+                                sms: { type: 'image', url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938202/online_sms_qegkog.png' }
+                            },
+                            {
+                                label: "Subflow 2: Few Online / Few Offline",
+                                wa: { type: 'image', url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938201/mix_whatsapp_lyvebc.png' },
+                                sms: { type: 'image', url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938201/offline_sms_wblbvb.png' }
+                            },
+                            {
+                                label: "Subflow 3: All AC Offline",
+                                wa: { type: 'image', url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938202/offline_whatsapp_qxhrza.png' },
+                                sms: { type: 'image', url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938201/offline_sms_wblbvb.png' }
+                            }
+                        ],
+                        wa: { title: "✅ Validity Updated", body: "Payment Received! Your subscription validity has been updated successfully for all active units.", btn: "Check Status", theme: "success" },
+                        email: { subject: "Payment Confirmed - Validity Updated", body: "<p class='font-bold mb-2'>Thank you for your payment!</p><p>Your subscription has been successfully renewed. Your IoT-enabled devices have been updated with the new validity period.</p>", btn: "Invoice Details", theme: "success" },
+                        sms: "Circolife: Payment Received! Your AC validity is extended. Keep your devices online to sync the latest status."
+                    }
+                ]
+            },
+            {
+                id: "service",
+                title: "Ticket Centre",
+                tagColor: "text-blue-800 bg-[#BDE0ED]",
+                description: "Seamless support ticketing, technician tracking, and resolution feedback loop.",
+                triggers: [
+                    {
+                        name: "Ticket Created / Acknowledgement",
+                        event: "ON SUPPORT REQUEST",
+                        systems: ["DESK"],
+                        snippet: "Ticket #11283 Created. We are reviewing your request.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771927392/tick_ack_pqlgnq.png' 
+                        },
+                        email: { subject: "Support Request Received (#11283)", body: "<p class='font-bold mb-2'>We're on it.</p><p>Your request is being reviewed by our support team. We'll get back to you shortly.</p>", btn: "View Ticket Info", theme: "default" },
+                        sms: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771931024/tick_ack_sms_klyrur.png' 
+                        }
+                    },
+                    {
+                        name: "Missed Outbound Call",
+                        event: "ON CALL UNANSWERED",
+                        systems: ["DESK"],
+                        snippet: "We tried calling you regarding Ticket #11283.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771927392/missed_outbound_ux0bvw.png' 
+                        },
+                        email: { subject: "We missed you: Ticket #11283", body: "<p class='font-bold mb-2'>Sorry we missed you!</p><p>We tried reaching you to discuss the resolution of your ticket.</p>", btn: "Contact Support", theme: "default", status:"testing",},
+                        sms: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771931024/missed_call_sms_gjvzw9.png' 
+                        }
+                    },
+                    {
+                        name: "On Customer Not Responding 24Hrs",
+                        event: "TICKET CLOSED",
+                        systems: ["DESK"],
+                        snippet: "We haven't heard from you. We are closing this ticket.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771938604/cnr_nsls7y.jpg' 
+                        },
+                        email: { subject: "Ticket Closed due to inactivity", body: "<p class='font-bold mb-2'>Closing Ticket #11283</p><p>As we haven't received a response, we're closing this request. You can always reopen it by replying.</p>", btn: "Reopen Ticket", theme: "default" },
+                        sms: "Circolife: Ticket #11283 closed due to no response in 24hrs. Need help? Reach out to us anytime."
+                    },
+                    {
+                        name: "Ticket Closed",
+                        event: "ON TICKET RESOLVED",
+                        systems: ["DESK"],
+                        snippet: "Ticket Resolved! Your issue has been fixed successfully.",
+                        wa: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771927392/tick_resolved_nzp0nm.png' 
+                        },
+                        email: { subject: "Issue Resolved (Ticket #11283)", body: "<p class='font-bold mb-2'>Your comfort is restored.</p><p>We have marked your ticket as resolved. Let us know if you need anything else.</p>", btn: "Rate Service", theme: "success" },
+                        sms: { 
+                            type: 'image', 
+                            url: 'https://res.cloudinary.com/dab3trgyb/image/upload/v1771931023/tick_close_sms_gdnc9s.png' 
+                        }
+                    }
+                ]
+            }
+        ];
+
+        let state = {
+            activePhaseIdx: 0,
+            activeTriggerIdx: 0,
+            activeSubflowIdx: 0,
+            viewMode: 'global',
+            globalLayout: 'card',
+            chatbotMessages: [
+                { role: 'bot', text: 'Hi! Type anything to start your account management.' }
+            ]
+        };
+
+        window.setPhase = function(idx) {
+            state.activePhaseIdx = idx;
+            state.activeTriggerIdx = 0;
+            state.activeSubflowIdx = 0;
+            render();
+        }
+
+        window.setTrigger = function(idx) {
+            state.activeTriggerIdx = idx;
+            state.activeSubflowIdx = 0;
+            render();
+        }
+
+        window.setSubflow = function(idx) {
+            state.activeSubflowIdx = idx;
+            render();
+        }
+
+        window.setView = function(mode) {
+            state.viewMode = mode;
+            render();
+        }
+
+        window.setGlobalLayout = function(layout) {
+            state.globalLayout = layout;
+            render();
+        }
+
+        window.handleChatSubmit = function(e) {
+            if (e) e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            state.chatbotMessages.push({ role: 'user', text });
+            input.value = '';
+            render();
+            scrollToBottom();
+
+            setTimeout(() => {
+                state.chatbotMessages.push({ 
+                    role: 'bot', 
+                    isOfficial: true,
+                    text: `Hello Jayneel K!\n\nWelcome to Circolife ♾️\nWe’re here to help you manage your smart cooling❄️.\n\nAccount Details:\n📍Billing Name: PROCYON STAR PRIVATE LIMITED\n📧Email: jayneel.kanungo@circolife.com`,
+                    buttons: ['Lodge a complaint', 'Billing & Payments', 'Subscribe more ACs']
+                });
+                render();
+                scrollToBottom();
+            }, 600);
+        }
+
+        window.handleBotButtonClick = function(btnText) {
+            state.chatbotMessages.push({ role: 'user', text: btnText });
+            render();
+            scrollToBottom();
+
+            if (btnText === 'Lodge a complaint') {
+                setTimeout(() => {
+                    state.chatbotMessages.push({ 
+                        role: 'bot', 
+                        isOfficial: true,
+                        text: `Type the location number where are you facing the issue.\n\n📍 Shipping Addresses:\n\n1.⁠ ⁠D/2 kothari compound, Smt Gladys Alvares Road, Thane, Thane, Maharashtra, 400610\n\n2.⁠ ⁠circolife, b.43 okhla industrial area phase 1 new delhi, south delhi, delhi, 110020\n\nReply with the number to continue.`
+                    });
+                    render();
+                    scrollToBottom();
+                }, 600);
+            } else {
+                setTimeout(() => {
+                    state.chatbotMessages.push({ 
+                        role: 'bot', 
+                        isOfficial: true,
+                        text: `You selected: ${btnText}. This feature is coming soon to the demo!`
+                    });
+                    render();
+                    scrollToBottom();
+                }, 600);
+            }
+        }
+
+        function scrollToBottom() {
+            setTimeout(() => {
+                const container = document.getElementById('chatContainer');
+                if (container) container.scrollTop = container.scrollHeight;
+            }, 50);
+        }
+
+        function getThemeStyles(theme, type) {
+            const themes = {
+                default: { waBtn: "text-blue-500", waHeader: "bg-[#075e54]", emailTop: "bg-brand-700", emailBtn: "bg-brand-500" },
+                danger: { waBtn: "text-red-600 font-bold", waHeader: "bg-red-600", emailTop: "bg-red-600", emailBtn: "bg-red-600" },
+                success: { waBtn: "text-green-600 font-bold", waHeader: "bg-green-600", emailTop: "bg-green-600", emailBtn: "bg-brand-500" }
+            };
+            return themes[theme || 'default'][type];
+        }
+
+        function getIconForPhase(title) {
+            const map = {
+                'Lead': 'ph-magnet',
+                'Onboarding': 'ph-user-plus',
+                'Installation': 'ph-wrench',
+                'Billing & Accounts': 'ph-credit-card',
+                'Ticket Centre': 'ph-ticket',
+                'ChatBot': 'ph-robot'
+            };
+            return map[title] || 'ph-circle';
+        }
+
+        function renderStatusChip(status) {
+            if (status === 'testing') {
+                return `
+                    <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-100 shadow-sm ml-auto">
+                        <span class="testing-dot"></span>
+                        <span class="text-[9px] font-bold text-amber-600 uppercase tracking-wider">Testing</span>
+                    </div>
+                `;
+            } else if (status === 'not-live') {
+                return `
+                    <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 shadow-sm ml-auto">
+                        <span class="not-live-dot"></span>
+                        <span class="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Not Live</span>
+                    </div>
+                `;
+            }
+            return `
+                <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-50 border border-green-100 shadow-sm ml-auto">
+                    <span class="live-dot"></span>
+                    <span class="text-[9px] font-bold text-green-600 uppercase tracking-wider">Live</span>
+                </div>
+            `;
+        }
+
+        function renderSystemTag(systems) {
+            return systems.map(s => {
+                const isCRM = s.toUpperCase() === 'CRM';
+                const bgColor = isCRM ? 'bg-blue-600' : 'bg-slate-900';
+                return `
+                    <div class="flex items-center gap-1 ${bgColor} text-[8px] font-black text-white px-1.5 py-0.5 rounded uppercase tracking-widest">
+                        <i class="ph-fill ph-database"></i>
+                        ${s}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderWAPreview(data, isSmall = false) {
+            if (!data) return '';
+            if (data && data.type === 'image') {
+                return `
+                    <div class="w-full h-full flex items-start justify-center p-2">
+                        <img src="${data.url}" class="max-w-full h-auto rounded-xl shadow-md border border-slate-200" alt="WhatsApp Message">
+                    </div>
+                `;
+            }
+            const sizeClasses = isSmall ? 'w-48 text-[9px]' : 'w-64 text-[11px]';
+            return `
+                <div class="${sizeClasses} bg-[#efeae2] p-2 rounded-lg text-left shadow-inner border border-slate-200 cursor-default">
+                    <div class="bg-white rounded-tr-lg rounded-bl-lg rounded-br-lg p-2 shadow-sm text-slate-800 leading-relaxed relative ml-1 max-w-[95%]">
+                        <div class="${getThemeStyles(data.theme, 'waHeader')} -mx-2 -mt-2 mb-2 rounded-tr-lg rounded-tl-sm text-white px-2 py-1 text-[8px] font-bold uppercase tracking-wider flex items-center gap-1">
+                            <i class="ph-fill ph-robot"></i> Circolife Bot
+                        </div>
+                        <p class="font-bold mb-1">${data.title}</p>
+                        ${data.body}
+                    </div>
+                    ${data.btn ? `<div class="bg-white rounded py-1 px-2 mt-1 shadow-sm text-center mx-1 max-w-[95%] font-bold ${getThemeStyles(data.theme, 'waBtn')}">${data.btn}</div>` : ''}
+                </div>
+            `;
+        }
+
+        function renderEmailPreview(data, isSmall = false) {
+            if (!data) return '';
+            if (data && data.type === 'image') {
+                return `
+                    <div class="w-full h-full flex items-start justify-center p-2">
+                        <img src="${data.url}" class="max-w-full h-auto rounded-xl shadow-md border border-slate-200" alt="Email Preview">
+                    </div>
+                `;
+            }
+            const sizeClasses = isSmall ? 'w-48 text-[9px]' : 'w-64 text-[10px]';
+            return `
+                <div class="${sizeClasses} bg-[#f4f6f8] border border-slate-200 rounded-lg overflow-hidden text-left shadow-inner cursor-default flex flex-col">
+                    <div class="${getThemeStyles(data.theme, 'emailTop')} text-white px-3 py-2 truncate font-semibold">
+                        ${data.subject}
+                    </div>
+                    <div class="p-3 text-slate-700 leading-relaxed bg-white flex-grow">
+                        ${data.body}
+                        ${data.btn ? `<div class="mt-2 inline-block ${getThemeStyles(data.theme, 'emailBtn')} text-white px-2 py-1 rounded text-center w-full font-semibold">${data.btn}</div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSMSPreview(data, isSmall = false) {
+            if (!data) return '';
+            if (data && data.type === 'image') {
+                return `
+                    <div class="w-full h-full flex items-start justify-center p-2">
+                        <img src="${data.url}" class="max-w-full h-auto rounded-xl shadow-md border border-slate-200" alt="SMS Message">
+                    </div>
+                `;
+            }
+            const sizeClasses = isSmall ? 'w-48 text-[9px]' : 'w-64 text-[11px]';
+            return `
+                <div class="${sizeClasses} bg-white border border-slate-200 rounded-lg p-3 text-left shadow-inner cursor-default">
+                    <div class="flex justify-center mb-1">
+                        <span class="text-slate-400 text-[8px] font-semibold uppercase">Text Message</span>
+                    </div>
+                    <div class="bg-slate-100 text-slate-800 p-2.5 rounded-xl rounded-bl-sm leading-relaxed w-[95%] shadow-sm">
+                        ${data}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTopNavigation() {
+            return `
+                <div class="pt-6 pb-2 px-8 max-w-7xl mx-auto w-full flex justify-between items-center z-10 relative">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-brand-500 flex items-center justify-center shadow-lg shadow-brand-500/20">
+                            <i class="ph-fill ph-circles-four text-white text-lg"></i>
+                        </div>
+                        <span class="text-sm font-bold text-slate-800 tracking-tight">Lifecycle Communications</span>
+                    </div>
+                    <div class="flex items-center bg-slate-200/50 p-1 rounded-lg">
+                        <button onclick="setView('global')" class="${state.viewMode === 'global' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'} px-4 py-1.5 rounded-md text-xs font-bold transition-all">Global Timeline</button>
+                        <button onclick="setView('detailed')" class="${state.viewMode === 'detailed' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'} px-4 py-1.5 rounded-md text-xs font-bold transition-all">Phase Details</button>
+                        <button onclick="setView('chatbot')" class="${state.viewMode === 'chatbot' ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'} px-4 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5"><i class="ph-bold ph-robot"></i> ChatBot</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTriggerItem(trigger, pIdx, tIdx) {
+            return `
+                <div class="trigger-card bg-white rounded-[20px] p-5 shadow-sm border ${trigger.isSpecial ? 'border-brand-300 bg-brand-50/20' : 'border-slate-100'} hover:border-brand-200 hover:shadow-lg transition-all cursor-pointer" onclick="setPhase(${pIdx}); setTrigger(${tIdx}); setView('detailed')">
+                    <div class="preview-popup">
+                        <div class="bg-white p-4 rounded-3xl shadow-2xl border border-slate-200 flex flex-col gap-4">
+                            <div class="flex items-center justify-between gap-4 border-b border-slate-50 pb-2">
+                                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Channel Preview</p>
+                                <div class="flex gap-1">
+                                    ${trigger.wa ? '<i class="ph-fill ph-whatsapp-logo text-green-500"></i>' : ''}
+                                    ${trigger.email ? '<i class="ph-fill ph-envelope-simple text-brand-500"></i>' : ''}
+                                    ${trigger.sms ? '<i class="ph-fill ph-chat-teardrop-text text-blue-400"></i>' : ''}
+                                </div>
+                            </div>
+                            <div class="max-h-[300px] overflow-y-auto pr-2 flex flex-col gap-4">
+                                ${trigger.wa ? `<div><p class="text-[8px] font-bold text-slate-400 mb-1 uppercase tracking-tighter">WhatsApp</p>${renderWAPreview(trigger.subflows ? trigger.subflows[0].wa : trigger.wa, true)}</div>` : ''}
+                                ${trigger.email ? `<div><p class="text-[8px] font-bold text-slate-400 mb-1 uppercase tracking-tighter">Email</p>${renderEmailPreview(trigger.email, true)}</div>` : ''}
+                                ${trigger.sms ? `<div><p class="text-[8px] font-bold text-slate-400 mb-1 uppercase tracking-tighter">SMS</p>${renderSMSPreview(trigger.subflows ? trigger.subflows[0].sms : trigger.sms, true)}</div>` : ''}
+                            </div>
+                            <div class="text-center pt-2 border-t border-slate-50">
+                                <span class="text-[9px] font-bold text-brand-600">Click for details</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-start">
+                        <div class="pr-4 w-2/3">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                <i class="ph-bold ph-lightning text-brand-500 text-[10px]"></i>
+                                <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">${trigger.event}</p>
+                                <div class="h-3 w-[1px] bg-slate-200 mx-1"></div>
+                                <div class="flex gap-1">
+                                    ${renderSystemTag(trigger.systems)}
+                                </div>
+                            </div>
+                            <h3 class="text-[15px] font-bold text-slate-800 mb-2">${trigger.name} ${trigger.isSpecial ? '<span class="ml-2 text-[9px] bg-brand-500 text-white px-1.5 py-0.5 rounded tracking-widest uppercase">Multi-Flow</span>' : ''}</h3>
+                            <p class="text-[11px] text-slate-500 leading-relaxed line-clamp-2 italic">"${trigger.snippet}"</p>
+                        </div>
+                        <div class="flex gap-1 w-1/3 justify-end items-start pt-2">
+                            ${trigger.wa ? `<div class="p-2 bg-green-50 rounded-xl border border-green-100 text-green-600 shadow-sm relative"><i class="ph-fill ph-whatsapp-logo text-xl"></i></div>` : ''}
+                            ${trigger.email ? `<div class="p-2 bg-brand-50 rounded-xl border border-brand-100 text-brand-500 shadow-sm relative"><i class="ph-fill ph-envelope-simple text-xl"></i></div>` : ''}
+                            ${trigger.sms ? `<div class="p-2 bg-blue-50 rounded-xl border border-blue-100 text-blue-500 shadow-sm relative"><i class="ph-fill ph-chat-teardrop-text text-xl"></i>${trigger.sms.status === 'not-live' ? '<div class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-slate-400 border-2 border-white rounded-full"></div>' : ''}</div>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTableLayout() {
+            return `
+                <div class="bg-white rounded-[24px] border border-slate-100 shadow-sm overflow-hidden">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                                <th class="px-6 py-4">Phase</th>
+                                <th class="px-6 py-4">Trigger Event</th>
+                                <th class="px-6 py-4">Communication Title</th>
+                                <th class="px-6 py-4">Systems</th>
+                                <th class="px-6 py-4 text-right">Channels</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50">
+                            ${workflowData.flatMap((phase, pIdx) => 
+                                phase.triggers.map((trigger, tIdx) => `
+                                <tr class="hover:bg-slate-50/50 cursor-pointer transition-colors" onclick="setPhase(${pIdx}); setTrigger(${tIdx}); setView('detailed')">
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-2">
+                                            <i class="ph-bold ${getIconForPhase(phase.title)} text-slate-400"></i>
+                                            <span class="text-sm font-medium text-slate-700">${phase.title}</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="text-[10px] font-bold text-brand-500 bg-brand-50 px-2 py-0.5 rounded">${trigger.event}</span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="text-sm font-semibold text-slate-800">${trigger.name}</span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex gap-1">
+                                            ${renderSystemTag(trigger.systems)}
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 text-right">
+                                        <div class="flex justify-end gap-1.5">
+                                            ${trigger.wa ? '<i class="ph-fill ph-whatsapp-logo text-green-500"></i>' : ''}
+                                            ${trigger.email ? '<i class="ph-fill ph-envelope-simple text-brand-500"></i>' : ''}
+                                            ${trigger.sms ? '<i class="ph-fill ph-chat-teardrop-text text-blue-400"></i>' : ''}
+                                        </div>
+                                    </td>
+                                </tr>
+                                `)
+                            ).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function renderKanbanLayout() {
+            return `
+                <div class="flex gap-6 overflow-x-auto pb-6 hide-scrollbar">
+                    ${workflowData.map((phase, pIdx) => `
+                        <div class="min-w-[320px] max-w-[320px] flex flex-col gap-4">
+                            <div class="flex items-center justify-between px-2">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500">
+                                        <i class="ph-bold ${getIconForPhase(phase.title)}"></i>
+                                    </div>
+                                    <h3 class="font-bold text-slate-800">${phase.title}</h3>
+                                </div>
+                                <span class="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-0.5 rounded-full">${phase.triggers.length}</span>
+                            </div>
+                            <div class="flex flex-col gap-3">
+                                ${phase.triggers.map((trigger, tIdx) => `
+                                    <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm hover:border-brand-300 transition-all cursor-pointer" onclick="setPhase(${pIdx}); setTrigger(${tIdx}); setView('detailed')">
+                                        <div class="flex items-center gap-1.5 mb-2">
+                                            <div class="flex gap-1">
+                                                ${renderSystemTag(trigger.systems)}
+                                            </div>
+                                            <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest">${trigger.event.split(' ')[0]}</span>
+                                        </div>
+                                        <h4 class="text-sm font-bold text-slate-800 leading-tight mb-2">${trigger.name}</h4>
+                                        <div class="flex items-center justify-between border-t border-slate-50 pt-2">
+                                            <div class="flex gap-1">
+                                                ${trigger.wa ? '<i class="ph-fill ph-whatsapp-logo text-green-500 text-xs"></i>' : ''}
+                                                ${trigger.email ? '<i class="ph-fill ph-envelope-simple text-brand-500 text-xs"></i>' : ''}
+                                                ${trigger.sms ? '<i class="ph-fill ph-chat-teardrop-text text-blue-400 text-xs"></i>' : ''}
+                                            </div>
+                                            <i class="ph ph-arrow-right text-slate-300 text-xs"></i>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderGlobalTimeline() {
+            const layoutContent = {
+                card: () => `
+                    <div class="relative border-l-2 border-slate-100 ml-4 md:ml-6 space-y-12 pb-12">
+                        ${workflowData.map((phase, pIdx) => `
+                            <div class="relative">
+                                <div class="absolute -left-[21px] bg-[#fcfcfd] py-2">
+                                    <div class="w-10 h-10 rounded-full border-2 border-slate-100 bg-white flex items-center justify-center text-slate-300 shadow-sm">
+                                        <i class="ph-bold ${getIconForPhase(phase.title)} text-lg"></i>
+                                    </div>
+                                </div>
+                                <div class="ml-10">
+                                    <div class="flex items-center justify-between mb-5 pt-1">
+                                        <h2 class="text-xl font-bold text-slate-800">${phase.title}</h2>
+                                    </div>
+                                    <div class="grid grid-cols-1 gap-4">
+                                        ${phase.triggers.map((trigger, tIdx) => renderTriggerItem(trigger, pIdx, tIdx)).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `,
+                table: renderTableLayout,
+                kanban: renderKanbanLayout
+            }[state.globalLayout]();
+
+            return `
+                ${renderTopNavigation()}
+                <div class="px-8 py-6 max-w-6xl mx-auto w-full flex-grow flex flex-col z-0 relative">
+                    <div class="mb-8 text-center mt-4">
+                        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-brand-50 text-brand-500 mb-4 shadow-inner shadow-brand-100/50">
+                            <i class="ph-bold ph-git-merge text-2xl"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold text-slate-800 tracking-tight">End-to-End Customer Journey</h1>
+                        <p class="text-slate-500 mt-2 text-sm max-w-lg mx-auto leading-relaxed">System trigger points are highlighted for each event.</p>
+                        
+                        <div class="flex items-center justify-center mt-6 gap-2">
+                            <button onclick="setGlobalLayout('card')" class="p-2 rounded-lg transition-all ${state.globalLayout === 'card' ? 'bg-brand-500 text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">
+                                <i class="ph-bold ph-rows text-lg"></i>
+                            </button>
+                            <button onclick="setGlobalLayout('kanban')" class="p-2 rounded-lg transition-all ${state.globalLayout === 'kanban' ? 'bg-brand-500 text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">
+                                <i class="ph-bold ph-columns text-lg"></i>
+                            </button>
+                            <button onclick="setGlobalLayout('table')" class="p-2 rounded-lg transition-all ${state.globalLayout === 'table' ? 'bg-brand-500 text-white shadow-md' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">
+                                <i class="ph-bold ph-table text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    ${layoutContent}
+                </div>
+            `;
+        }
+
+        function renderChatBot() {
+            return `
+                ${renderTopNavigation()}
+                <div class="flex-grow flex flex-col items-center justify-center p-8">
+                    <div class="w-full max-w-md bg-white rounded-[2.5rem] shadow-2xl border border-slate-200 overflow-hidden flex flex-col h-[700px]">
+                        <div class="bg-[#075e54] p-4 flex items-center justify-between text-white">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-[#075e54]">
+                                    <i class="ph-fill ph-robot text-2xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-sm">Circolife</h3>
+                                    <p class="text-[10px] opacity-80">Online</p>
+                                </div>
+                            </div>
+                            <div class="flex gap-4 text-xl">
+                                <i class="ph ph-video-camera"></i>
+                                <i class="ph ph-phone"></i>
+                                <i class="ph ph-dots-three-vertical"></i>
+                            </div>
+                        </div>
+
+                        <div id="chatContainer" class="flex-grow wa-bg p-4 overflow-y-auto flex flex-col gap-3 msg-scroll">
+                            ${state.chatbotMessages.map(msg => `
+                                <div class="flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}">
+                                    <div class="${msg.role === 'user' ? 'bg-[#dcf8c6] rounded-tl-xl rounded-tr-sm rounded-bl-xl rounded-br-xl' : 'bg-white rounded-tr-xl rounded-tl-sm rounded-bl-xl rounded-br-xl'} p-3 shadow-sm max-w-[85%] text-xs leading-relaxed relative">
+                                        ${msg.isOfficial ? `<div class="bg-[#075e54] -mx-3 -mt-3 mb-2 rounded-tr-xl rounded-tl-sm text-white px-3 py-1 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1"><i class="ph-fill ph-seal-check text-blue-400"></i> Official Account</div>` : ''}
+                                        <div class="whitespace-pre-wrap">${msg.text}</div>
+                                        <div class="text-[9px] text-slate-400 mt-1 text-right">Just now</div>
+                                    </div>
+                                    ${msg.buttons ? `
+                                        <div class="mt-1 flex flex-col gap-1 w-[85%]">
+                                            ${msg.buttons.map(btn => `
+                                                <button onclick="handleBotButtonClick('${btn}')" class="bg-white py-2 px-3 rounded-lg text-blue-500 font-bold text-[11px] shadow-sm border border-slate-100 hover:bg-slate-50 transition-colors text-center">
+                                                    ${btn}
+                                                </button>
+                                            `).join('')}
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <form onsubmit="handleChatSubmit(event)" class="p-3 bg-[#f0f2f5] flex items-center gap-2">
+                            <div class="flex-grow bg-white rounded-full px-4 py-2 flex items-center gap-2 shadow-sm">
+                                <i class="ph ph-smiley text-slate-400 text-xl"></i>
+                                <input id="chatInput" type="text" placeholder="Type a message" class="flex-grow text-sm outline-none bg-transparent" autocomplete="off">
+                                <i class="ph ph-paperclip text-slate-400 text-xl"></i>
+                                <i class="ph ph-camera text-slate-400 text-xl"></i>
+                            </div>
+                            <button type="submit" class="w-10 h-10 rounded-full bg-[#075e54] flex items-center justify-center text-white shadow-md">
+                                <i class="ph-fill ph-paper-plane-right"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDetailedPhase() {
+            const phase = workflowData[state.activePhaseIdx];
+            const trigger = phase.triggers[state.activeTriggerIdx];
+            
+            const currentWA = (trigger.isSpecial && trigger.subflows) 
+                ? trigger.subflows[state.activeSubflowIdx].wa 
+                : trigger.wa;
+            
+            const currentSMS = (trigger.isSpecial && trigger.subflows)
+                ? trigger.subflows[state.activeSubflowIdx].sms
+                : trigger.sms;
+
+            let gridCols = 'md:grid-cols-3';
+            if (phase.id === 'lead' || phase.id === 'onboarding') {
+                gridCols = 'md:grid-cols-1 max-w-md mx-auto';
+            } else if (phase.id === 'installation') {
+                let channelCount = [trigger.wa, trigger.email, trigger.sms].filter(x => x !== null).length;
+                if (channelCount === 1) gridCols = 'md:grid-cols-1 max-w-md mx-auto';
+                else if (channelCount === 2) gridCols = 'md:grid-cols-2';
+                else gridCols = 'md:grid-cols-3';
+            }
+
+            return `
+                ${renderTopNavigation()}
+                
+                <div class="px-8 py-4 max-w-7xl mx-auto w-full relative z-10">
+                    <div class="bg-white rounded-[2rem] p-4 shadow-sm border border-slate-100/50 flex items-center justify-between relative overflow-x-auto hide-scrollbar">
+                        <div class="absolute left-10 right-10 top-1/2 h-0.5 bg-slate-50 -z-10 -translate-y-1/2"></div>
+                        ${workflowData.map((p, idx) => {
+                            const isActive = idx === state.activePhaseIdx;
+                            return `
+                            <div class="flex flex-col items-center gap-2 cursor-pointer relative z-10 px-4 group bg-white" onclick="setPhase(${idx})">
+                                <div class="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300 ${isActive ? 'bg-brand-500 text-white shadow-lg shadow-brand-500/30' : 'bg-slate-50 text-slate-300 group-hover:bg-slate-100'}">
+                                    <i class="ph ${getIconForPhase(p.title)} text-xl"></i>
+                                </div>
+                                <span class="text-[11px] uppercase font-bold tracking-wider ${isActive ? 'text-brand-600' : 'text-slate-400'}">${p.title}</span>
+                            </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+
+                <div class="px-8 py-6 max-w-7xl mx-auto w-full flex-grow flex flex-col lg:flex-row gap-8 relative z-0">
+                    <div class="lg:w-2/3 flex flex-col">
+                        <div class="mb-8">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i class="ph-fill ph-lightning text-brand-500 text-lg"></i>
+                                <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400">Strategic Touchpoints</span>
+                            </div>
+                            <h1 class="text-4xl font-bold text-slate-800 tracking-tight">${phase.title}</h1>
+                            <p class="text-slate-500 mt-3 text-sm max-w-xl leading-relaxed">${phase.description}</p>
+                        </div>
+
+                        ${trigger.isSpecial ? `
+                        <div class="mb-6 bg-brand-50 border border-brand-200 p-4 rounded-2xl">
+                            <h4 class="text-xs font-bold text-brand-700 uppercase tracking-widest mb-3 flex items-center gap-2">
+                                <i class="ph-bold ph-tree-structure"></i> Select IoT Sub-flow Logic
+                            </h4>
+                            <div class="flex flex-wrap gap-2">
+                                ${trigger.subflows.map((sub, sIdx) => `
+                                    <button onclick="setSubflow(${sIdx})" class="px-4 py-2 rounded-xl text-xs font-bold transition-all border ${state.activeSubflowIdx === sIdx ? 'bg-brand-500 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'}">
+                                        ${sub.label}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                        ` : ''}
+
+                        <div class="grid grid-cols-1 ${gridCols} gap-5 flex-grow">
+                            ${trigger.wa ? `
+                            <div class="bg-white rounded-[24px] shadow-sm border border-slate-100 flex flex-col overflow-hidden">
+                                <div class="px-5 py-4 border-b border-slate-50 flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <i class="ph-fill ph-whatsapp-logo text-[#25D366] text-xl"></i>
+                                        <span class="font-bold text-slate-800 text-sm">WhatsApp</span>
+                                    </div>
+                                    ${renderStatusChip(trigger.wa.status || trigger.status)}
+                                </div>
+                                <div class="flex-grow bg-slate-50 wa-bg p-4 flex flex-col msg-scroll overflow-y-auto min-h-[400px]">
+                                    ${renderWAPreview(currentWA)}
+                                </div>
+                            </div>
+                            ` : ''}
+                            
+                            ${trigger.email ? `
+                            <div class="bg-white rounded-[24px] shadow-sm border border-slate-100 flex flex-col overflow-hidden">
+                                <div class="px-5 py-4 border-b border-slate-50 flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <i class="ph-fill ph-envelope-simple text-brand-500 text-xl"></i>
+                                        <span class="font-bold text-slate-800 text-sm">Email</span>
+                                    </div>
+                                    ${renderStatusChip(trigger.email.status || trigger.status)}
+                                </div>
+                                <div class="flex-grow bg-[#f4f6f8] p-4 flex flex-col overflow-y-auto min-h-[400px]">
+                                    ${renderEmailPreview(trigger.email)}
+                                </div>
+                            </div>
+                            ` : ''}
+
+                            ${trigger.sms ? `
+                            <div class="bg-white rounded-[24px] shadow-sm border border-slate-100 flex flex-col overflow-hidden">
+                                <div class="px-5 py-4 border-b border-slate-50 flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <i class="ph-fill ph-chat-teardrop-text text-blue-400 text-xl"></i>
+                                        <span class="font-bold text-slate-800 text-sm">SMS</span>
+                                    </div>
+                                    ${renderStatusChip(trigger.sms.status || trigger.status)}
+                                </div>
+                                <div class="flex-grow p-4 flex flex-col overflow-y-auto min-h-[400px] bg-slate-50">
+                                    ${renderSMSPreview(currentSMS)}
+                                </div>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <div class="lg:w-1/3 flex flex-col gap-6">
+                        <div class="bg-white rounded-[32px] p-8 shadow-sm border border-slate-100">
+                            <div class="flex items-center gap-3 mb-6">
+                                <div class="w-8 h-8 rounded-full bg-brand-50 flex items-center justify-center text-brand-500">
+                                    <i class="ph-bold ph-git-commit"></i>
+                                </div>
+                                <h3 class="font-bold text-slate-800 text-lg">Message Triggers</h3>
+                            </div>
+                            <div class="relative ml-4 space-y-8">
+                                <div class="absolute left-[3px] top-2 bottom-2 w-0.5 bg-slate-100 -z-10"></div>
+                                ${phase.triggers.map((t, idx) => `
+                                    <div class="relative pl-7 cursor-pointer group" onclick="setTrigger(${idx})">
+                                        <div class="absolute -left-[5px] top-1 w-[18px] h-[18px] rounded-full ${state.activeTriggerIdx === idx ? 'bg-white border-4 border-brand-500 shadow-md' : 'bg-slate-100 border-2 border-white'} transition-all z-10"></div>
+                                        <div class="flex items-center gap-2">
+                                            <p class="text-[10px] font-bold ${state.activeTriggerIdx === idx ? 'text-brand-500' : 'text-slate-400'} uppercase tracking-wider">${t.event}</p>
+                                            <div class="flex gap-1">
+                                                ${renderSystemTag(t.systems)}
+                                            </div>
+                                        </div>
+                                        <p class="text-sm font-bold ${state.activeTriggerIdx === idx ? 'text-slate-800' : 'text-slate-600'} mt-1">${t.name}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            if (state.viewMode === 'global') {
+                document.getElementById('app').innerHTML = renderGlobalTimeline();
+            } else if (state.viewMode === 'chatbot') {
+                document.getElementById('app').innerHTML = renderChatBot();
+            } else {
+                document.getElementById('app').innerHTML = renderDetailedPhase();
+            }
+        }
+
+        render();
+    </script>
+</body>
+</html>
